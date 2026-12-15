@@ -1,0 +1,7 @@
+fastapi==0.115.6
+uvicorn==0.34.0
+httpx==0.28.1
+websockets>=14,<18
+paho-mqtt==2.1.0
+pillow==13.0.0
+rapidocr-onnxruntime==1.4.4
