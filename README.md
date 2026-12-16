@@ -93,11 +93,11 @@ Tutte le altre impostazioni si gestiscono dal pannello **Targhe**.
 
 ## Supporto / ☕ Offrimi un caffè
 
-Se questo progetto ti è utile e vuoi offrirmi un caffè:
+Se questo progetto ti è utile e vuoi offrirmi un caffè, puoi farlo con PayPal (anche con carta, senza account):
 
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/blakdog1978)
+[![PayPal](https://img.shields.io/badge/PayPal-Dona%20ora-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/griviera)
 
-*If you find this project useful and want to buy me a coffee: [buymeacoffee.com/blakdog1978](https://www.buymeacoffee.com/blakdog1978).*
+*If you find this project useful and want to buy me a coffee, you can donate via PayPal (card accepted, no account required): [paypal.me/griviera](https://paypal.me/griviera).*
 
 ## Licenza / License
 
