@@ -1,5 +1,7 @@
 # Jarvis Plate
 
+![Jarvis Plate](images/banner.png)
+
 **Riconoscimento targhe per Home Assistant** — add-on con pannello web, whitelist, storico, notifiche, azioni automatiche e integrazione con **Frigate** e **go2rtc**.
 
 *License plate recognition for Home Assistant — add-on with web panel, whitelist, history, notifications, automations and **Frigate** / **go2rtc** integration.*
@@ -11,6 +13,7 @@
 
 ## Caratteristiche / Features
 
+- **Formati internazionali**: preset per Paese (Italia, Francia, Germania, Austria, Svizzera, Spagna, Regno Unito, Paesi Bassi, Belgio, Portogallo, Polonia), override per camera e regex personalizzata.
 - **Doppio motore OCR**: API cloud **Plate Recognizer** oppure **RapidOCR** locale (ONNX, solo CPU) con fallback automatico al cloud.
 - **Integrazione Frigate**: ascolta gli eventi MQTT `frigate/events` (label veicolo), filtra per **zona** e usa lo stato di un sensore per capire ingresso/uscita.
 - **Zone e trigger**: avvio scansione da sensore di occupazione, da evento Frigate o da una sequenza ordinata di zone entro una finestra di tempo.
@@ -48,7 +51,7 @@
 
 ### Configurazione iniziale
 
-1. **Impostazioni**: inserisci il token di **Plate Recognizer** (non serve se usi solo OCR locale), regione (`it`), soglia di confidenza, cooldown e budget giornaliero.
+1. **Impostazioni**: inserisci il token di **Plate Recognizer** (non serve se usi solo OCR locale), **Paese targa** (per il formato), regione Plate Recognizer, soglia di confidenza, cooldown e budget giornaliero.
 2. **Camere**: scegli la camera e il metodo di cattura (stream go2rtc, camera HA o URL immagine); imposta la zona e il trigger.
 3. **Targhe**: aggiungi le targhe autorizzate, le azioni da eseguire e gli eventuali orari/condizioni.
 4. **Notifiche**: abilita i canali desiderati (Telegram o `notify.*`).
@@ -77,7 +80,9 @@
 | Opzione | Descrizione |
 |---|---|
 | `pr_token` | Token API Plate Recognizer (opzionale con OCR solo locale) |
-| `region` | Regione targa (default `it`) |
+| `region` | Regioni Plate Recognizer (es. `it` o `it,fr`) |
+| `country` | Paese/formato targa: `it`, `fr`, `de`, `at`, `ch`, `es`, `gb`, `nl`, `be`, `pt`, `pl`, `any`, `custom` |
+| `plate_regex` | Regex personalizzata quando `country=custom` (solo A-Z0-9, senza `^$`) |
 | `score_min` | Confidenza minima lettura cloud |
 | `cooldown_s` | Cooldown tra letture della stessa camera |
 | `budget_daily` | Limite chiamate cloud al giorno |

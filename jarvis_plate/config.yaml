@@ -1,5 +1,5 @@
 name: Jarvis Plate
-version: "0.1.0"
+version: "0.2.0"
 slug: jarvis_plate
 description: Riconoscimento targhe unificato con pannello, whitelist, storico e regole a zone
 url: https://github.com/blakdog1978/jarvis-plate
@@ -18,6 +18,8 @@ homeassistant_api: true
 options:
   pr_token: ""
   region: "it"
+  country: "it"
+  plate_regex: ""
   score_min: 0.85
   cooldown_s: 90
   budget_daily: 80
@@ -25,6 +27,8 @@ options:
 schema:
   pr_token: str
   region: str
+  country: str
+  plate_regex: str
   score_min: float
   cooldown_s: int
   budget_daily: int

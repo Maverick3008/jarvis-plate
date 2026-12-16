@@ -172,6 +172,9 @@ dialog img{max-width:85vw;max-height:80vh;display:block}
     <details style="margin-top:10px">
       <summary class="mut" style="cursor:pointer">Opzioni avanzate (sensore targa, entità di trigger)</summary>
       <div class="row" style="margin-top:8px">
+        <div class="grow"><div class="k">Paese targa (formato)</div><select id="c_country" style="width:100%"><option value="">— come impostazione globale —</option></select></div>
+      </div>
+      <div class="row" style="margin-top:8px">
         <input id="c_sensor" list="dl_sensors" placeholder="Sensore targa locale (opz.)" class="grow">
       </div>
       <div class="row" style="margin-top:8px">
@@ -219,7 +222,9 @@ dialog img{max-width:85vw;max-height:80vh;display:block}
   <div class="mut" style="margin-top:4px">Token e parametri di lettura, retention e collegamento MQTT. Le notifiche si configurano nella scheda <b>Notifiche</b>; il cancello nella scheda <b>Targhe → Apertura automatica</b>.</div></div>
   <div class="card"><div class="grid">
     <div><div class="k">Token Plate Recognizer</div><input id="cfg_token" class="grow" style="width:100%" placeholder="incolla token"></div>
-    <div><div class="k">Regione</div><input id="cfg_region" style="width:100%"></div>
+    <div><div class="k">Paese targa (formato)</div><select id="cfg_country" style="width:100%" onchange="onCountryChange()"></select></div>
+    <div><div class="k">Regioni Plate Recognizer (es. it,fr)</div><input id="cfg_region" style="width:100%"></div>
+    <div id="cfg_regex_wrap" style="display:none"><div class="k">Regex personalizzata (A-Z0-9, senza ^$)</div><input id="cfg_plate_regex" style="width:100%" placeholder="es. [A-Z]{2}[0-9]{3}[A-Z]{2}"></div>
     <div><div class="k">Score minimo</div><input id="cfg_score" type="number" step="0.01" style="width:100%"></div>
     <div><div class="k">Cooldown (s)</div><input id="cfg_cooldown" type="number" style="width:100%"></div>
     <div><div class="k">Budget chiamate/giorno</div><input id="cfg_budget" type="number" style="width:100%"></div>
@@ -427,7 +432,7 @@ function zoneSelect(sel){const s=document.createElement('select');s.className='g
 function addSeqZone(val){const d=document.createElement('div');d.className='row';d.style.margin='4px 0';
   const s=zoneSelect(val);const b=document.createElement('button');b.className='ghost danger';b.textContent='×';b.onclick=()=>d.remove();
   d.appendChild(s);d.appendChild(b);$('#c_seq_list').appendChild(d)}
-async function loadCams(){const c=await j('cameras');CAMERAS=c.configured||[];
+async function loadCams(){await ensureCountries();const c=await j('cameras');CAMERAS=c.configured||[];
   await ensureLists();
   if(!$('#c_seq_list').children.length)addSeqZone();
   $('#c_entity').innerHTML='<option value="">— camera —</option>'+c.available.map(a=>`<option value="${esc(a.entity_id)}">${esc(a.name)} (${esc(a.entity_id)})</option>`).join('');
@@ -436,6 +441,7 @@ async function loadCams(){const c=await j('cameras');CAMERAS=c.configured||[];
   <td><button class="ghost" onclick="editCam('${esc(x.name)}')">modifica</button> <button class="ghost danger" onclick="delCam('${esc(x.name)}')">elimina</button></td></tr>`).join('')||'<tr><td colspan="6" class="mut">Nessuna camera</td></tr>';refreshHints()}
 function fillCam(c){
   $('#c_entity').value=c.entity_id||'';$('#c_name').value=c.name||'';$('#c_sensor').value=c.plate_sensor||'';
+  $('#c_country').value=c.country||'';
   $('#c_zone').value=c.zone||'';
   $('#c_seq_list').innerHTML='';(c.scan_sequence||[]).forEach(addSeqZone);if(!(c.scan_sequence||[]).length)addSeqZone();
   $('#c_seq_w').value=c.seq_window_s||30;
@@ -445,12 +451,13 @@ function editCam(name){const c=CAMERAS.find(x=>x.name===name);if(!c)return;fillC
   $('#c_name').scrollIntoView({behavior:'smooth',block:'center'});toast('Modifica camera '+name+': cambia i campi e salva')}
 function onCamPick(){const eid=$('#c_entity').value;const c=CAMERAS.find(x=>x.entity_id===eid);
   if(c){fillCam(c);toast('Camera già configurata: parametri caricati');return}
-  $('#c_name').value=eid?ename(eid):'';$('#c_zone').value='';$('#c_sensor').value='';
+  $('#c_name').value=eid?ename(eid):'';$('#c_zone').value='';$('#c_sensor').value='';$('#c_country').value='';
   $('#c_seq_list').innerHTML='';addSeqZone();$('#c_seq_w').value=30;$('#c_req_ent').value='';$('#c_req_state').value='off';refreshHints()}
 async function saveCamera(){const b={entity_id:$('#c_entity').value,name:$('#c_name').value,plate_sensor:$('#c_sensor').value,zone:$('#c_zone').value};
   b.scan_sequence=[...$('#c_seq_list').querySelectorAll('select')].map(s=>s.value).filter(Boolean);b.seq_window_s=+$('#c_seq_w').value||30;
   b.seq_strict=false;
   b.require_state={entity_id:$('#c_req_ent').value.trim(),state:$('#c_req_state').value.trim()||'off'};
+  b.country=$('#c_country').value;
   if(!b.entity_id&&!b.name)return toast('Scegli una camera');await j('cameras',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});loadCams();toast('Camera salvata')}
 async function delCam(n){if(!confirm('Eliminare '+n+'?'))return;await j('cameras/'+encodeURIComponent(n),{method:'DELETE'});loadCams()}
 async function loadReads(){const rows=await j('reads?limit=50');
@@ -458,8 +465,17 @@ async function loadReads(){const rows=await j('reads?limit=50');
   <td><b>${esc(r.plate)}</b></td><td>${(+r.score).toFixed(2)}</td><td>${esc(r.camera)}</td><td>${esc(r.source)}</td>
   <td>${r.allowed?'<span class="pill ok">nota</span>':'<span class="pill no">ignota</span>'}</td><td class="mut">${esc((r.ts||'').slice(0,19).replace('T',' '))}</td></tr>`).join('')||'<tr><td colspan="7" class="mut">Nessuna lettura</td></tr>'}
 function big(src){$('#imgBig').src=src;$('#imgDlg').showModal()}
+let COUNTRIES={};
+async function ensureCountries(){if(Object.keys(COUNTRIES).length)return;
+  try{COUNTRIES=await j('countries')}catch(e){COUNTRIES={}}fillCountrySelects()}
+function fillCountrySelects(){const opts=Object.entries(COUNTRIES).map(([k,v])=>`<option value="${esc(k)}">${esc(v.label)} (${esc(v.example||'')})</option>`).join('');
+  const cc=$('#cfg_country');if(cc){const cur=cc.value;cc.innerHTML=opts;if(cur)cc.value=cur}
+  const c2=$('#c_country');if(c2){const cur=c2.value;c2.innerHTML='<option value="">— come impostazione globale —</option>'+opts;if(cur)c2.value=cur}}
+function onCountryChange(){const k=$('#cfg_country').value;const p=COUNTRIES[k]||{};if(p.pr)$('#cfg_region').value=p.pr;$('#cfg_regex_wrap').style.display=(k==='custom')?'':'none'}
 async function loadCfg(){const c=await j('config');
+  await ensureCountries();fillCountrySelects();
   $('#cfg_token').value='';$('#cfg_token').placeholder=c.pr_token_set?'token impostato ('+esc(c.pr_token)+')':'incolla token';
+  $('#cfg_country').value=c.country||c.region||'it';$('#cfg_plate_regex').value=c.plate_regex||'';$('#cfg_regex_wrap').style.display=($('#cfg_country').value==='custom')?'':'none';
   $('#cfg_region').value=c.region||'it';$('#cfg_score').value=c.score_min;$('#cfg_cooldown').value=c.cooldown_s;
   $('#cfg_budget').value=c.budget_daily;$('#cfg_retention').value=c.retention_days;
   $('#cfg_ocr_engine').value=c.ocr_engine||'cloud';$('#cfg_ocr_score').value=c.ocr_score_min!=null?c.ocr_score_min:0.6;
@@ -488,7 +504,7 @@ async function saveVideoCam(name){const d=document.querySelector('#video_cams [d
   const body={...c,name,snapshot_mode:d.querySelector('.vmode').value,snapshot_stream:d.querySelector('.vstream').value.trim(),snapshot_url:d.querySelector('.vurl').value.trim()};
   await j('cameras',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   toast('Camera aggiornata');loadVideoCams()}
-async function saveCfg(){const b={region:$('#cfg_region').value,score_min:+$('#cfg_score').value,cooldown_s:+$('#cfg_cooldown').value,
+async function saveCfg(){const b={region:$('#cfg_region').value,country:$('#cfg_country').value,plate_regex:$('#cfg_plate_regex').value.trim(),score_min:+$('#cfg_score').value,cooldown_s:+$('#cfg_cooldown').value,
   budget_daily:+$('#cfg_budget').value,retention_days:+$('#cfg_retention').value,
   ocr_engine:$('#cfg_ocr_engine').value,ocr_score_min:+$('#cfg_ocr_score').value,
   mqtt:{host:$('#cfg_mq_host').value,port:+$('#cfg_mq_port').value,user:$('#cfg_mq_user').value}};

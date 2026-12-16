@@ -41,6 +41,8 @@ WS_URL = os.getenv("WS_URL") or (
 DEFAULT_CFG: dict[str, Any] = {
     "pr_token": "",
     "region": "it",
+    "country": "it",
+    "plate_regex": "",
     "mmc": False,
     "score_min": 0.85,
     "cooldown_s": 90,
@@ -71,6 +73,23 @@ DEFAULT_CFG: dict[str, Any] = {
     "mqtt": {"host": "", "port": 1883, "user": "", "password": ""},
     "cameras": [],
     "rules": [],
+}
+
+# Formati targa comuni (stringa normalizzata: solo A-Z e 0-9).
+COUNTRY_PRESETS: dict[str, dict[str, str]] = {
+    "it": {"label": "Italia", "regex": "[A-Z]{2}[0-9]{3}[A-Z]{2}", "pr": "it", "example": "AB123CD"},
+    "fr": {"label": "Francia", "regex": "[A-Z]{2}[0-9]{3}[A-Z]{2}", "pr": "fr", "example": "AB123CD"},
+    "de": {"label": "Germania", "regex": "[A-Z]{1,3}[A-Z]{1,2}[0-9]{1,4}", "pr": "de", "example": "MAB1234"},
+    "at": {"label": "Austria", "regex": "[A-Z]{1,2}[0-9]{1,4}[A-Z]{0,2}", "pr": "at", "example": "W1234AB"},
+    "ch": {"label": "Svizzera", "regex": "[A-Z]{2}[0-9]{1,6}", "pr": "ch", "example": "ZH123456"},
+    "es": {"label": "Spagna", "regex": "[0-9]{4}[A-Z]{3}", "pr": "es", "example": "1234ABC"},
+    "gb": {"label": "Regno Unito", "regex": "[A-Z]{2}[0-9]{2}[A-Z]{3}", "pr": "gb", "example": "AB12CDE"},
+    "nl": {"label": "Paesi Bassi", "regex": "[A-Z0-9]{6,7}", "pr": "nl", "example": "AB123C"},
+    "be": {"label": "Belgio", "regex": "[0-9][A-Z]{3}[0-9]{3}", "pr": "be", "example": "1ABC123"},
+    "pt": {"label": "Portogallo", "regex": "[A-Z]{2}[0-9]{2}[A-Z]{2}", "pr": "pt", "example": "AB12CD"},
+    "pl": {"label": "Polonia", "regex": "[A-Z]{2,3}[A-Z0-9]{4,5}", "pr": "pl", "example": "WZ1234A"},
+    "any": {"label": "Qualsiasi (generico)", "regex": "[A-Z0-9]{4,8}", "pr": "", "example": "ABC123"},
+    "custom": {"label": "Personalizzato (regex)", "regex": "", "pr": "", "example": "AB123CD"},
 }
 
 _lock = threading.Lock()
@@ -190,6 +209,32 @@ def normalize(plate: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", (plate or "").upper())
 
 
+def _country_key(cfg: dict[str, Any], cam: dict[str, Any] | None = None) -> str:
+    key = str((cam or {}).get("country") or cfg.get("country") or cfg.get("region") or "it").strip().lower()
+    return key if (key in COUNTRY_PRESETS or key == "custom") else "it"
+
+
+def _plate_pattern(cfg: dict[str, Any], cam: dict[str, Any] | None = None) -> re.Pattern[str]:
+    key = _country_key(cfg, cam)
+    if key == "custom":
+        rx = (cfg.get("plate_regex") or "").strip()
+    else:
+        rx = COUNTRY_PRESETS[key].get("regex") or ""
+    rx = rx.strip("^$") or "[A-Z0-9]{4,8}"
+    try:
+        return re.compile(r"^(?:" + rx + r")$")
+    except re.error:
+        return re.compile(r"^[A-Z0-9]{4,8}$")
+
+
+def _pr_regions(cfg: dict[str, Any], cam: dict[str, Any] | None = None) -> str:
+    reg = str(cfg.get("region") or "").strip()
+    if reg:
+        return reg
+    key = _country_key(cfg, cam)
+    return COUNTRY_PRESETS.get(key, {}).get("pr") or (key if key not in ("custom", "any") else "it")
+
+
 def fuzzy(a: str, b: str) -> bool:
     a, b = normalize(a), normalize(b)
     if not a or not b:
@@ -288,19 +333,39 @@ def _ocr_engine():
         return _OCR_ENGINE
 
 
-def _plate_candidates(txt: str) -> list[str]:
+def _plate_candidates(txt: str, pattern: re.Pattern[str] | None = None, generic: bool = False) -> list[str]:
     s = re.sub(r"[^A-Z0-9]", "", (txt or "").upper())
     out: list[str] = []
-    for i in range(max(0, len(s) - 6)):
-        w = s[i:i + 7]
-        if _PLATE7.match(w):
+    if not s:
+        return out
+    pat = pattern or _PLATE7
+    if generic:
+        if 4 <= len(s) <= 8 and pat.match(s):
+            out.append(s)
+        return out
+    # prima i singoli token (evita di fondere parole adiacenti in una finta targa)
+    for tok in (txt or "").split():
+        w = re.sub(r"[^A-Z0-9]", "", tok.upper())
+        if 4 <= len(w) <= 8 and pat.match(w) and w not in out:
             out.append(w)
-    if not out and 6 <= len(s) <= 8:
-        out.append(s[:7])
+    if out:
+        return out
+    for length in range(8, 3, -1):
+        if len(s) < length:
+            continue
+        for i in range(0, len(s) - length + 1):
+            w = s[i:i + length]
+            if pat.match(w) and w not in out:
+                out.append(w)
+        if out:
+            break
+    if not out and 4 <= len(s) <= 8 and pat.match(s):
+        out.append(s)
     return out
 
 
-def local_read_plate(img_bytes: bytes, known: list[str]) -> dict[str, Any]:
+def local_read_plate(img_bytes: bytes, known: list[str], pattern: re.Pattern[str] | None = None,
+                     generic: bool = False) -> dict[str, Any]:
     """OCR locale (RapidOCR) sul frame: ritorna la targa migliore e il punteggio."""
     import io
     import numpy as np
@@ -320,9 +385,9 @@ def local_read_plate(img_bytes: bytes, known: list[str]) -> dict[str, Any]:
             sc = float(sc)
         except Exception:
             sc = 0.0
-        for cand in _plate_candidates(txt):
+        for cand in _plate_candidates(txt, pattern, generic):
             items.append((cand, sc))
-        if _plate_candidates(txt) or len(re.sub(r"[^A-Z0-9]", "", (txt or "").upper())) >= 5:
+        if _plate_candidates(txt, pattern, generic) or len(re.sub(r"[^A-Z0-9]", "", (txt or "").upper())) >= 5:
             xs = [p[0] for p in box]
             ys = [p[1] for p in box]
             boxes.append((int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys))))
@@ -341,7 +406,7 @@ def local_read_plate(img_bytes: bytes, known: list[str]) -> dict[str, Any]:
             g = ImageEnhance.Contrast(ImageOps.autocontrast(ImageOps.grayscale(c))).enhance(1.6)
             r2, _ = ocr(np.array(g))
             for _b, t2, s2 in (r2 or []):
-                for cand in _plate_candidates(t2):
+                for cand in _plate_candidates(t2, pattern, generic):
                     items.append((cand, float(s2) * 0.99))
         except Exception:
             pass
@@ -1030,6 +1095,9 @@ async def scan_camera(camera: str, trigger: str = "panel") -> dict[str, Any]:
     if not cam:
         return {"ok": False, "error": f"camera '{camera}' non configurata"}
     engine = str(cfg.get("ocr_engine") or "cloud").strip().lower()
+    ckey = _country_key(cfg, cam)
+    pattern = _plate_pattern(cfg, cam)
+    generic = ckey == "any"
     token = (cfg.get("pr_token") or "").strip()
     if engine != "local" and not token:
         return {"ok": False, "error": "token Plate Recognizer non configurato"}
@@ -1054,7 +1122,7 @@ async def scan_camera(camera: str, trigger: str = "panel") -> dict[str, Any]:
             except Exception:
                 pass
             try:
-                lr = await asyncio.to_thread(local_read_plate, img, known)
+                lr = await asyncio.to_thread(local_read_plate, img, known, pattern, generic)
             except Exception as e:
                 lr = {"ok": False, "error": str(e)}
             print(f"[jarvis_plate] local ocr {lr}", flush=True)
@@ -1068,7 +1136,7 @@ async def scan_camera(camera: str, trigger: str = "panel") -> dict[str, Any]:
             if engine == "local":
                 return {"ok": True, "plate": lp, "score": ls, "low_confidence": True, "camera": camera}
 
-        data = {"regions": cfg.get("region") or "it"}
+        data = {"regions": _pr_regions(cfg, cam)}
         if cfg.get("mmc"):
             data["mmc"] = "true"
         try:
@@ -1268,6 +1336,11 @@ def _safe_cfg(cfg: dict[str, Any]) -> dict[str, Any]:
 @app.get("/api/config")
 async def get_config() -> JSONResponse:
     return JSONResponse(_safe_cfg(load_cfg()))
+
+
+@app.get("/api/countries")
+async def countries() -> JSONResponse:
+    return JSONResponse(COUNTRY_PRESETS)
 
 
 @app.post("/api/config")
@@ -1579,6 +1652,7 @@ async def save_camera(request: Request) -> JSONResponse:
         "snapshot_url": b.get("snapshot_url", old.get("snapshot_url") or ""),
         "snapshot_mode": b.get("snapshot_mode", old.get("snapshot_mode") or ""),
         "snapshot_stream": b.get("snapshot_stream", old.get("snapshot_stream") or ""),
+        "country": b.get("country", old.get("country") or ""),
         "enabled": bool(b.get("enabled", old.get("enabled", True))),
     })
     cfg["cameras"] = cams
