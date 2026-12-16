@@ -2,11 +2,11 @@
 
 ![Jarvis Plate](images/banner.png)
 
-**Riconoscimento targhe per Home Assistant** — add-on con pannello web, whitelist, storico, notifiche, azioni automatiche e integrazione con **Frigate** e **go2rtc**.
+**Riconoscimento targhe per Home Assistant** — app con pannello web, whitelist, storico, notifiche, azioni automatiche e integrazione con **Frigate** e **go2rtc**.
 
-*License plate recognition for Home Assistant — add-on with web panel, whitelist, history, notifications, automations and **Frigate** / **go2rtc** integration.*
+*License plate recognition for Home Assistant — app with web panel, whitelist, history, notifications, automations and **Frigate** / **go2rtc** integration.*
 
-> 🤖 **Progetto scritto da un'IA.** Questo add-on è stato sviluppato da **J.A.R.V.I.S. (OpenClaw)**, un assistente IA, in collaborazione con l'autore del repository.  
+> 🤖 **Progetto scritto da un'IA.** Questa app è stata sviluppata da **J.A.R.V.I.S. (OpenClaw)**, un assistente IA, in collaborazione con l'autore del repository.  
 > *This project was written by AI — J.A.R.V.I.S. (OpenClaw) — in collaboration with the repository owner.*
 
 ![Panoramica](images/overview.png)
@@ -36,18 +36,18 @@
 
 ## Installazione / Installation
 
-### Come repository add-on di Home Assistant
+### Installazione come app di Home Assistant
 
-1. In Home Assistant: **Impostazioni → Add-on → Add-on store**.
-2. Menu in alto a destra **⋮ → Repositories**.
+1. In Home Assistant: **Impostazioni → App → App store**.
+2. Menu in alto a destra **⋮ → Repositories** (Aggiungi repository).
 3. Aggiungi l'URL:
 
    ```
    https://github.com/blakdog1978/jarvis-plate
    ```
 
-4. Cerca **Jarvis Plate** e installalo.
-5. Avvia l'add-on e apri il pannello **Targhe** nella barra laterale.
+4. Cerca **Jarvis Plate** e installala.
+5. Avvia l'app e apri il pannello **Targhe** nella barra laterale.
 
 ### Configurazione iniziale
 
@@ -75,7 +75,7 @@
 - Si può usare lo stato di un'entità (es. cancello chiuso) per distinguere ingresso e uscita.
 - Se non usi Frigate, basta il trigger da sensore di occupazione o la scansione manuale dal pannello.
 
-## Opzioni add-on
+## Opzioni app
 
 | Opzione | Descrizione |
 |---|---|
@@ -92,7 +92,7 @@ Tutte le altre impostazioni si gestiscono dal pannello **Targhe**.
 
 ## Privacy
 
-- Tutti i dati (database, configurazione, snapshot) restano in locale nella cartella `/data` dell'add-on.
+- Tutti i dati (database, configurazione, snapshot) restano in locale nella cartella `/data` dell'app.
 - Nessun dato è inviato all'esterno, tranne l'immagine della targa quando viene usato il motore OCR cloud **Plate Recognizer**.
 - In modalità `local` nessuna immagine lascia la rete locale.
 
