@@ -572,7 +572,7 @@ class Mqtt:
             "sensor/jarvis_plate/last": {
                 "name": "Last plate",
                 "object_id": "jarvis_plate_last",
-                "unique_id": "jarvis_plate_last_v2",
+                "unique_id": "sensor_jarvis_plate_last",
                 "state_topic": "jarvis_plate/last",
                 "json_attributes_topic": "jarvis_plate/last_attr",
                 "icon": "mdi:car",
@@ -580,14 +580,14 @@ class Mqtt:
             "sensor/jarvis_plate/known": {
                 "name": "Last known plate",
                 "object_id": "jarvis_plate_last_known",
-                "unique_id": "jarvis_plate_known_v2",
+                "unique_id": "sensor_jarvis_plate_known",
                 "state_topic": "jarvis_plate/known",
                 "icon": "mdi:car-connected",
             },
             "sensor/jarvis_plate/calls": {
                 "name": "Calls left",
                 "object_id": "jarvis_plate_calls_left",
-                "unique_id": "jarvis_plate_calls_v2",
+                "unique_id": "sensor_jarvis_plate_calls",
                 "state_topic": "jarvis_plate/calls",
                 "icon": "mdi:counter",
                 "state_class": "measurement",
@@ -595,7 +595,7 @@ class Mqtt:
             "sensor/jarvis_plate/unknown_today": {
                 "name": "Unknown today",
                 "object_id": "jarvis_plate_unknown_today",
-                "unique_id": "jarvis_plate_unknown_v2",
+                "unique_id": "sensor_jarvis_plate_unknown_today",
                 "state_topic": "jarvis_plate/unknown_today",
                 "icon": "mdi:car-alert",
                 "state_class": "total",
@@ -603,7 +603,7 @@ class Mqtt:
             "binary_sensor/jarvis_plate/authorized": {
                 "name": "Authorized vehicle",
                 "object_id": "jarvis_plate_authorized",
-                "unique_id": "jarvis_plate_authorized_v2",
+                "unique_id": "binary_sensor_jarvis_plate_authorized",
                 "state_topic": "jarvis_plate/authorized",
                 "payload_on": "ON",
                 "payload_off": "OFF",
