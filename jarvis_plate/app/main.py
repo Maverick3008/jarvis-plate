@@ -729,18 +729,25 @@ def _is_ignored(cfg: dict[str, Any], plate: str) -> bool:
 
 
 def cam_ready(cam: dict[str, Any]) -> bool:
-    """Verifica la condizione di direzione (es. cancello chiuso = in ingresso)."""
+    """Verifica le condizioni della camera (tutte devono essere vere)."""
+    conds: list[dict[str, Any]] = []
+    if isinstance(cam.get("conditions"), list):
+        conds = [c for c in cam["conditions"]
+                 if isinstance(c, dict) and (c.get("entity_id") or "").strip()]
     req = cam.get("require_state") or {}
-    ent = (req.get("entity_id") or "").strip()
-    if not ent:
+    if (req.get("entity_id") or "").strip():
+        conds.append({"entity_id": req.get("entity_id"), "state": req.get("state", "off")})
+    if not conds:
         return True
-    want = str(req.get("state", "off"))
-    try:
-        r = httpx.get(f"{HA_URL}/states/{ent}", headers=ha_headers(), timeout=5)
-        if r.status_code == 200:
-            return r.json().get("state") == want
-    except Exception:
-        pass
+    for c in conds:
+        ent = (c.get("entity_id") or "").strip()
+        want = str(c.get("state", "off"))
+        try:
+            r = httpx.get(f"{HA_URL}/states/{ent}", headers=ha_headers(), timeout=5)
+            if r.status_code == 200 and r.json().get("state") != want:
+                return False
+        except Exception:
+            pass
     return True
 
 
@@ -1648,6 +1655,7 @@ async def save_camera(request: Request) -> JSONResponse:
         "seq_window_s": int(b.get("seq_window_s") or 30),
         "seq_strict": bool(b.get("seq_strict", False)),
         "require_state": b.get("require_state") or {},
+        "conditions": b.get("conditions", old.get("conditions")) or [],
         "trigger_zones": b.get("trigger_zones", old.get("trigger_zones")),
         "snapshot_url": b.get("snapshot_url", old.get("snapshot_url") or ""),
         "snapshot_mode": b.get("snapshot_mode", old.get("snapshot_mode") or ""),
